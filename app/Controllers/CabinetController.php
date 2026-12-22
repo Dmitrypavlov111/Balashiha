@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\Notifier;
 use App\Core\Repo;
 use App\Core\View;
 
@@ -111,6 +112,11 @@ final class CabinetController
                 'INSERT INTO responses (order_id, master_id, price, comment) VALUES (?, ?, ?, ?)',
                 [$orderId, $user['id'], $price, $comment]
             );
+            // Уведомляем заказчика — аналог push/SMS на Profi.ru
+            Notifier::push((int)$order['client_id'], 'new_response',
+                'На ваш заказ №' . $orderId . ' откликнулся специалист: ' . $user['name'] .
+                ($price ? ' (цена от ' . $price . ' ₽)' : '') . '. Выберите исполнителя в «Мои заказы».',
+                $orderId);
             flash_set('ok', 'Отклик отправлен! Клиент увидит вашу цену и сообщение.');
         } catch (\PDOException $e) {
             flash_set('error', 'Вы уже откликались на этот заказ.');

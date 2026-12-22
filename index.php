@@ -27,6 +27,7 @@ use App\Controllers\AuthController;
 use App\Controllers\AccountController;
 use App\Controllers\CabinetController;
 use App\Controllers\AdminController;
+use App\Controllers\NotificationController;
 
 Auth::start();
 
@@ -86,6 +87,18 @@ try {
         case $path === '/logout' && $method === 'GET':
             AuthController::logout();
             break;
+        case $path === '/forgot-password' && $method === 'GET':
+            AuthController::forgotForm();
+            break;
+        case $path === '/forgot-password' && $method === 'POST':
+            AuthController::forgot();
+            break;
+        case $path === '/reset-password' && $method === 'GET':
+            AuthController::resetForm();
+            break;
+        case $path === '/reset-password' && $method === 'POST':
+            AuthController::reset();
+            break;
 
         // --- Кабинет заказчика ---
         case $path === '/account' && $method === 'GET':
@@ -112,6 +125,11 @@ try {
             CabinetController::respond();
             break;
 
+        // --- Уведомления ---
+        case $path === '/notifications' && $method === 'GET':
+            NotificationController::index();
+            break;
+
         // --- Администрирование ---
         case $path === '/admin' && $method === 'GET':
             AdminController::index();
@@ -128,9 +146,16 @@ try {
             View::render('pages/404', ['title' => 'Страница не найдена']);
     }
 } catch (Throwable $e) {
+    // Подробная ошибка — только в лог сервера; наружу — обезличенное сообщение.
+    // Текст исключения может содержать пути, SQL и данные конфигурации.
     error_log($e->__toString());
     if (!headers_sent()) {
         http_response_code(500);
     }
-    echo View::render('pages/500', ['title' => 'Ошибка', 'message' => $e->getMessage()]);
+    $cfg = @require __DIR__ . '/config/config.php';
+    $debug = !empty($cfg['debug']);
+    echo View::render('pages/500', [
+        'title'   => 'Ошибка',
+        'message' => $debug ? $e->getMessage() : 'Что-то пошло не так. Попробуйте обновить страницу или повторите позже.',
+    ]);
 }

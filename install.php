@@ -35,18 +35,37 @@ function out(string $msg, string $type = ''): void
     echo "<p$cls>$msg</p>";
 }
 
+/** Разбить SQL-файл на отдельные инструкции (для поштучного exec с try/catch). */
+function split_sql_statements(string $sql): array
+{
+    // убрать комментарии
+    $sql = preg_replace('/^\s*--.*$/m', '', $sql) ?? $sql;
+    $out = [];
+    foreach (explode(';', $sql) as $stmt) {
+        $stmt = trim($stmt);
+        if ($stmt !== '') $out[] = $stmt;
+    }
+    return $out;
+}
+
 try {
     $pdo = Database::pdo();
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     out("Подключение к базе ($driver) — успешно.", "ok");
 
-    // 1. Схема
+    // 1. Схема + идемпотентные миграции (ALTER не поддерживает IF NOT EXISTS — оборачиваем)
     $schemaFile = __DIR__ . '/install/schema.' . ($driver === 'mysql' ? 'mysql' : 'sqlite') . '.sql';
     if (!is_file($schemaFile)) {
         throw new RuntimeException("Файл схемы не найден: $schemaFile");
     }
-    $pdo->exec((string)file_get_contents($schemaFile));
-    out("Таблицы созданы.", "ok");
+    foreach (split_sql_statements((string)file_get_contents($schemaFile)) as $sql) {
+        try { $pdo->exec($sql); }
+        catch (Throwable $e) {
+            // повторная установка: таблицы уже созданы, колонка добавлена и т.п.
+            out('Пропущено (уже существует): ' . substr($e->getMessage(), 0, 80));
+        }
+    }
+    out("Таблицы готовы.", "ok");
 
     // 2. Категории
     $count = (int)$pdo->query('SELECT COUNT(*) FROM categories')->fetchColumn();

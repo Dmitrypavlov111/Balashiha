@@ -16,6 +16,7 @@
       </label>
 
       <button class="btn btn--primary btn--block btn--lg" type="submit">Войти</button>
+      <p class="muted center"><a href="/forgot-password">Забыли пароль?</a></p>
       <p class="muted center">Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>
     </form>
   </div>
