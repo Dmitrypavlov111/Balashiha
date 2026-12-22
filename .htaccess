@@ -1,0 +1,8 @@
+# Всё, что не файл и не папка, отправляем в front controller
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]
+
+# Кодировка по умолчанию
+AddDefaultCharset UTF-8
