@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\Notifier;
 use App\Core\Repo;
 use App\Core\View;
 
@@ -23,14 +24,17 @@ final class AccountController
             [$user['id']]
         )->fetchAll();
 
-        // Отклики и выбранный мастер по каждому заказу
+        // Отклики (выбранный мастер — первым) и отзыв по каждому заказу
         foreach ($orders as &$o) {
             $o['responses'] = Database::run(
-                'SELECT r.*, u.name AS master_name, p.price_from
+                'SELECT r.*, u.name AS master_name, p.price_from,
+                        CASE WHEN o.selected_master_id = r.master_id THEN 1 ELSE 0 END AS is_selected
                  FROM responses r
                  JOIN users u ON u.id = r.master_id
+                 JOIN orders o ON o.id = r.order_id
                  LEFT JOIN specialist_profiles p ON p.user_id = r.master_id
-                 WHERE r.order_id = ? ORDER BY r.created_at',
+                 WHERE r.order_id = ?
+                 ORDER BY is_selected DESC, r.created_at',
                 [$o['id']]
             )->fetchAll();
             $o['review'] = Repo::reviewByOrder((int)$o['id']);
@@ -63,7 +67,19 @@ final class AccountController
             redirect('/account');
         }
 
-        Database::run("UPDATE orders SET status = 'in_progress' WHERE id = ?", [$orderId]);
+        Database::run(
+            "UPDATE orders SET status = 'in_progress', selected_master_id = ? WHERE id = ? AND client_id = ?",
+            [$masterId, $orderId, $user['id']]
+        );
+        // Уведомления мастерам: выбранному — о старте работы, остальным — об отказе
+        Notifier::notifyMaster($masterId, $orderId, 'assigned',
+            'Клиент выбрал вас исполнителем. Свяжитесь с заказчиком и приступайте к работе.');
+        foreach ($respAll = Database::run('SELECT master_id FROM responses WHERE order_id = ?', [$orderId])->fetchAll() as $rr) {
+            if ((int)$rr['master_id'] !== $masterId) {
+                Notifier::notifyMaster((int)$rr['master_id'], $orderId, 'not_selected',
+                    'По заказу №' . $orderId . ' клиент выбрал другого исполнителя. Спасибо за отклик!');
+            }
+        }
         flash_set('ok', 'Исполнитель выбран! После выполнения работы отметьте заказ завершённым и оставьте отзыв.');
         redirect('/account');
     }
@@ -75,10 +91,17 @@ final class AccountController
         csrf_check();
 
         $orderId = (int)($_POST['order_id'] ?? 0);
-        Database::run(
+        $n = Database::run(
             "UPDATE orders SET status = 'done' WHERE id = ? AND client_id = ? AND status = 'in_progress'",
             [$orderId, $user['id']]
-        );
+        )->rowCount();
+        if ($n > 0) {
+            $order = Database::run('SELECT selected_master_id FROM orders WHERE id = ?', [$orderId])->fetch();
+            if ($order && $order['selected_master_id']) {
+                Notifier::notifyMaster((int)$order['selected_master_id'], $orderId, 'completed',
+                    'Клиент подтвердил выполнение заказа №' . $orderId . '. Не забудьте получить оплату.');
+            }
+        }
         flash_set('ok', 'Заказ завершён. Не забудьте оставить отзыв — это поможет другим заказчикам.');
         redirect('/account');
     }
@@ -106,23 +129,27 @@ final class AccountController
             redirect('/account');
         }
 
-        // Исполнитель заказа — тот, кого выбрали (in_progress) или любой откликнувшийся
-        $master = Database::run(
-            'SELECT master_id FROM responses WHERE order_id = ? ORDER BY id LIMIT 1',
-            [$orderId]
-        )->fetch();
-        if (!$master && $order['status'] === 'in_progress') {
+        // Исполнитель заказа — выбранный клиентом мастер (selected_master_id).
+        // Фолбэк на первый отклик — только для заказов, созданных до введения выбора.
+        $masterId = (int)($order['selected_master_id'] ?? 0);
+        if (!$masterId) {
+            $legacy = Database::run(
+                'SELECT master_id FROM responses WHERE order_id = ? ORDER BY id LIMIT 1',
+                [$orderId]
+            )->fetch();
+            $masterId = (int)($legacy['master_id'] ?? 0);
+        }
+        if (!$masterId) {
             flash_set('error', 'Не найден исполнитель заказа.');
             redirect('/account');
         }
-        $masterId = $order['status'] === 'in_progress'
-            ? (int)Database::run("SELECT master_id FROM responses WHERE order_id = ? ORDER BY id LIMIT 1", [$orderId])->fetch()['master_id']
-            : (int)$master['master_id'];
 
         Database::run(
             'INSERT INTO reviews (order_id, master_id, author_id, rating, text) VALUES (?, ?, ?, ?, ?)',
             [$orderId, $masterId, $user['id'], $rating, $text]
         );
+        Notifier::notifyMaster($masterId, $orderId, 'reviewed',
+            'Клиент оставил отзыв (оценка ' . $rating . '/5) по заказу №' . $orderId . '.');
         flash_set('ok', 'Спасибо! Отзыв опубликован.');
         redirect('/account');
     }

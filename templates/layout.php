@@ -1,7 +1,9 @@
 <?php
 /** Общий каркас страниц. Ожидает: $title, $content. */
 use App\Core\Auth;
+use App\Core\Notifier;
 $user = Auth::user();
+$unread = $user ? Notifier::unreadCount((int)$user['id']) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -40,6 +42,10 @@ $user = Auth::user();
     </nav>
     <div class="header-actions">
       <?php if ($user): ?>
+        <a class="notif-bell" href="/notifications" title="Уведомления" aria-label="Уведомления<?= $unread ? ' (' . $unread . ' новых)' : '' ?>">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6.5v-4a7 7 0 0 0-5-6.7V4a2 2 0 1 0-4 0v.8a7 7 0 0 0-5 6.7v4L3 18v1h18v-1l-2-2.5z"/></svg>
+          <?php if ($unread): ?><span class="notif-badge"><?= $unread > 9 ? '9+' : $unread ?></span><?php endif; ?>
+        </a>
         <span class="header-user"><?= avatar_html($user['name'], 'avatar avatar--sm') ?><?= e($user['name']) ?></span>
         <a class="btn btn--ghost btn--sm" href="/logout">Выйти</a>
       <?php else: ?>

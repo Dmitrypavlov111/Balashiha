@@ -27,6 +27,7 @@ use App\Controllers\AuthController;
 use App\Controllers\AccountController;
 use App\Controllers\CabinetController;
 use App\Controllers\AdminController;
+use App\Controllers\NotificationController;
 
 Auth::start();
 
@@ -86,6 +87,18 @@ try {
         case $path === '/logout' && $method === 'GET':
             AuthController::logout();
             break;
+        case $path === '/forgot-password' && $method === 'GET':
+            AuthController::forgotForm();
+            break;
+        case $path === '/forgot-password' && $method === 'POST':
+            AuthController::forgot();
+            break;
+        case $path === '/reset-password' && $method === 'GET':
+            AuthController::resetForm();
+            break;
+        case $path === '/reset-password' && $method === 'POST':
+            AuthController::reset();
+            break;
 
         // --- Кабинет заказчика ---
         case $path === '/account' && $method === 'GET':
@@ -110,6 +123,11 @@ try {
             break;
         case $path === '/cabinet/respond' && $method === 'POST':
             CabinetController::respond();
+            break;
+
+        // --- Уведомления ---
+        case $path === '/notifications' && $method === 'GET':
+            NotificationController::index();
             break;
 
         // --- Администрирование ---

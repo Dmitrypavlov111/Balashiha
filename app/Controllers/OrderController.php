@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\Notifier;
 use App\Core\Repo;
 use App\Core\View;
 
@@ -115,6 +116,14 @@ final class OrderController
             [$clientId, (int)$category['id'], json_encode($answers, JSON_UNESCAPED_UNICODE), $description, $district, $budget, $desiredDate]
         );
         $orderId = (int)Database::pdo()->lastInsertId();
+
+        // Push-уведомления мастерам подходящей категории (аналог Profi.ru)
+        Notifier::notifyNewOrder([
+            'id'          => $orderId,
+            'category_id' => (int)$category['id'],
+            'description' => $description,
+            'district'    => $district,
+        ]);
 
         redirect('/order/' . $orderId . '?created=1');
     }

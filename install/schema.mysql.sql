@@ -82,3 +82,19 @@ CREATE TABLE IF NOT EXISTS reviews (
     CONSTRAINT fk_rev_master FOREIGN KEY (master_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_rev_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Миграция: выбранный исполнитель + уведомления (аналог Profi.ru)
+-- Выполняется установщиком автоматически (см. install.php, блок migrations).
+ALTER TABLE orders ADD COLUMN selected_master_id BIGINT UNSIGNED NULL AFTER status;
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id    BIGINT UNSIGNED NOT NULL,
+    type       VARCHAR(30) NOT NULL DEFAULT 'info',
+    text       VARCHAR(500) NOT NULL,
+    order_id   BIGINT UNSIGNED NULL,
+    is_read    TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_notifications_user (user_id, is_read),
+    CONSTRAINT fk_notif_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
