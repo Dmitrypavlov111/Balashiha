@@ -33,6 +33,31 @@ Auth::start();
 
 // PATH_INFO надёжнее REQUEST_URI при включённых вложенных путях
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+
+// --- Статические файлы (CSS/JS/изображения) ---
+// При запуске через `php -S host:port index.php` все запросы идут сюда,
+// поэтому отдаём существующие файлы из /assets напрямую.
+if (preg_match('#^/assets/[a-zA-Z0-9._/\-]+$#', $path)) {
+    $file = __DIR__ . $path;
+    if (is_file($file)) {
+        $types = [
+            'css'  => 'text/css; charset=UTF-8',
+            'js'   => 'application/javascript; charset=UTF-8',
+            'svg'  => 'image/svg+xml',
+            'png'  => 'image/png',
+            'jpg'  => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'ico'  => 'image/x-icon',
+            'woff2'=> 'font/woff2',
+        ];
+        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+        header('Content-Type: ' . ($types[$ext] ?? 'application/octet-stream'));
+        header('Cache-Control: public, max-age=3600');
+        readfile($file);
+        exit;
+    }
+}
 $path = '/' . trim($path, '/');
 if ($path !== '/' && str_ends_with($path, '/')) {
     $path = rtrim($path, '/') ?: '/';
