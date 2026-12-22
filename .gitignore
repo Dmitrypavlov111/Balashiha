@@ -1,0 +1,9 @@
+# Локальная конфигурация с паролями — НЕ коммитить
+config/config.php
+# Локальная sqlite-база для разработки
+data/*.sqlite
+data/*.db
+# Служебное
+.DS_Store
+Thumbs.db
+*.log
