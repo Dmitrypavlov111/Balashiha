@@ -33,7 +33,7 @@ final class AuthController
         $errors = [];
         if (mb_strlen($name) < 2) $errors['name'] = 'Укажите имя.';
         if (!Auth::validPhone($phone)) $errors['phone'] = 'Введите корректный телефон.';
-        if (strlen($pass) < 6) $errors['password'] = 'Пароль — минимум 6 символов.';
+        if (strlen($pass) < 8) $errors['password'] = 'Пароль — минимум 8 символов.';
         if ($pass !== $pass2) $errors['password2'] = 'Пароли не совпадают.';
         if (Database::run('SELECT id FROM users WHERE phone = ?', [Auth::normalizePhone($phone)])->fetch()) {
             $errors['phone'] = 'Этот телефон уже зарегистрирован. Войдите.';

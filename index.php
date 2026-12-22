@@ -128,9 +128,16 @@ try {
             View::render('pages/404', ['title' => 'Страница не найдена']);
     }
 } catch (Throwable $e) {
+    // Подробная ошибка — только в лог сервера; наружу — обезличенное сообщение.
+    // Текст исключения может содержать пути, SQL и данные конфигурации.
     error_log($e->__toString());
     if (!headers_sent()) {
         http_response_code(500);
     }
-    echo View::render('pages/500', ['title' => 'Ошибка', 'message' => $e->getMessage()]);
+    $cfg = @require __DIR__ . '/config/config.php';
+    $debug = !empty($cfg['debug']);
+    echo View::render('pages/500', [
+        'title'   => 'Ошибка',
+        'message' => $debug ? $e->getMessage() : 'Что-то пошло не так. Попробуйте обновить страницу или повторите позже.',
+    ]);
 }

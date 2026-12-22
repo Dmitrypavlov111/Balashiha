@@ -6,6 +6,10 @@
  */
 
 return [
+    // ВАЖНО: после заливки на сервер включите вывод ошибок в лог, а не на экран:
+    // ini_set('display_errors', '0'); error_reporting(E_ALL);
+    'debug' => false,
+
     'db' => [
         // Для MySQL на reg.ru:
         'dsn'  => 'mysql:host=localhost;dbname=ИМЯ_БАЗЫ;charset=utf8mb4',
