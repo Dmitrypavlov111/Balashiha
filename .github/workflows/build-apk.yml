@@ -1,0 +1,67 @@
+name: Build Android APK
+
+# Запуск вручную: вкладка Actions -> "Build Android APK" -> Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: 'URL сайта, который откроется в приложении (https://...)'
+        required: true
+        default: 'https://example.trycloudflare.com'
+
+jobs:
+  test-site:
+    name: Проверка сайта
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: sqlite3, pdo_sqlite, mbstring
+      - name: Configure & install
+        run: |
+          mkdir -p data
+          cp config/config.github.php config/config.php
+          php install.php
+      - name: Smoke test
+        run: |
+          php -S 127.0.0.1:8080 index.php > server.log 2>&1 &
+          sleep 2
+          curl -sf http://127.0.0.1:8080/ | grep -qi "Услуги" || { echo "Сайт не отвечает:"; cat server.log; exit 1; }
+          echo "Сайт отвечает корректно."
+
+  build-apk:
+    name: Сборка APK
+    needs: test-site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inject site URL into AndroidManifest
+        env:
+          SITE_URL: ${{ github.event.inputs.site_url }}
+        run: sed -i "s|__SITE_URL__|${SITE_URL}|g" android/app/src/main/AndroidManifest.xml
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build debug APK
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+          build-command: cd android && gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UslugiBalashikha-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
